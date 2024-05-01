@@ -438,6 +438,7 @@ int receive_chat_message(ThreadArgs * arg){
     debug_printf("receive_chat_message: second while recv %d, %u",total, msg.len);
     total -= 3;
     while(total < msg.len){
+        debug_printf("dans while recv msg, total %d",total);
         if((r = recv(thread->socket, &msg + 3 + total, msg.len - total, 0)) < 0){
             perror("receive_chat_message recv msg ");
             game_running = 0;
@@ -608,6 +609,7 @@ void clear_line_msg(Line *l){
     memset(l->data, 0, TEXT_SIZE);
     debug_printf("msg in line cleared");
     debug_printf("clear_line_msg %s", l->data);
+    refresh();
 }
 
 int send_action_udp(const ThreadArgs* thread, ACTION action){
