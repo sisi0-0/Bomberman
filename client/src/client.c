@@ -437,18 +437,29 @@ int receive_chat_message(ThreadArgs * arg){
     total += r;
     debug_printf("receive_chat_message: second while recv %d, %u",total, msg.len);
     total -= 3;
-    while(total < msg.len){
-        debug_printf("dans while recv msg, total %d",total);
-        if((r = recv(thread->socket, &msg + 3 + total, msg.len - total, 0)) < 0){
-            perror("receive_chat_message recv msg ");
+    while (total < msg.len) {
+        int rv = poll(&fds, 1, 5000); //timout: 5s
+        if (rv == -1) {
+            perror("poll");
             game_running = 0;
-            return -1;
-        }
-        if(r == 0){
-            perror("Connection closed by remote server");
+            return NULL;
+        } else if (rv == 0) {
+            perror("recv timeout");
             game_running = 0;
+            return NULL;
+        } else {
+            r = recv(thread->socket, &msg + 3 + total, msg.len - total, 0);
+            if (r < 0) {
+                perror("recv");
+                game_running = 0;
+                return NULL;
+            } else if (r == 0) {
+                perror("Connection closed by remote server");
+                game_running = 0;
+                return NULL;
+            }
+            total += r;
         }
-        total += r;
     }
     // Update the message buffers
     strcpy(thread->line->last_msg2, thread->line->last_msg1);
