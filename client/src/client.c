@@ -382,7 +382,7 @@ int send_chat_message(const ThreadArgs *args){
     ssize_t total = 0; 
     msg.len = strlen(thread->line->data);
     memcpy(msg.data,thread->line->data,msg.len);
-    clear_line_msg(thread->line);
+    
     debug_printf("send_chat_message: msg: %s",msg.data);
     while(total < msg.len + 3){
         if((r = send(thread->socket, &msg + total,(msg.len + 3 )- total, 0)) < 0){
@@ -395,7 +395,7 @@ int send_chat_message(const ThreadArgs *args){
         }
         total += r;
     }
-    
+    clear_line_msg(thread->line);
     return 0;
 }
 
@@ -584,6 +584,7 @@ ACTION input_thread(ThreadArgs * arg){
             // Clear the user input buffer
             // memset(thread->line->data, 0, TEXT_SIZE);
             // thread->line->cursor = 0;
+            thread->line->data[(thread->line->cursor)++] = '\0';
             debug_printf("contenu de line dans input_thread %s", thread->line->data);
             r = TCHAT;
             break;
