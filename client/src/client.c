@@ -382,6 +382,7 @@ int send_chat_message(const ThreadArgs *args){
     ssize_t total = 0; 
     msg.len = strlen(thread->line->data);
     memcpy(msg.data,thread->line->data,msg.len);
+    clear_line_msg(thread->line);
     debug_printf("send_chat_message: msg: %s",msg.data);
     while(total < msg.len + 3){
         if((r = send(thread->socket, &msg + total,(msg.len + 3 )- total, 0)) < 0){
@@ -394,7 +395,7 @@ int send_chat_message(const ThreadArgs *args){
         }
         total += r;
     }
-    clear_line_msg(thread->line);
+    
     return 0;
 }
 
@@ -437,29 +438,18 @@ int receive_chat_message(ThreadArgs * arg){
     total += r;
     debug_printf("receive_chat_message: second while recv %d, %u",total, msg.len);
     total -= 3;
-    while (total < msg.len) {
-        int rv = poll(&fds, 1, 5000); //timout: 5s
-        if (rv == -1) {
-            perror("poll");
+    while(total < msg.len){
+        debug_printf("dans while recv msg, total %d",total);
+        if((r = recv(thread->socket, &msg + 3 + total, msg.len - total, 0)) < 0){
+            perror("receive_chat_message recv msg ");
             game_running = 0;
-            return NULL;
-        } else if (rv == 0) {
-            perror("recv timeout");
-            game_running = 0;
-            return NULL;
-        } else {
-            r = recv(thread->socket, &msg + 3 + total, msg.len - total, 0);
-            if (r < 0) {
-                perror("recv");
-                game_running = 0;
-                return NULL;
-            } else if (r == 0) {
-                perror("Connection closed by remote server");
-                game_running = 0;
-                return NULL;
-            }
-            total += r;
+            return -1;
         }
+        if(r == 0){
+            perror("Connection closed by remote server");
+            game_running = 0;
+        }
+        total += r;
     }
     // Update the message buffers
     strcpy(thread->line->last_msg2, thread->line->last_msg1);
