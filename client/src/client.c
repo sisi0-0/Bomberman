@@ -16,6 +16,9 @@ int main(int argc, char *argv[]){
     struct sockaddr_in6 adr_tcp;
     Board *board = malloc(sizeof(Board));
     Line *line = malloc(sizeof(Line));
+    pthread_mutex_init(&line->mutex_last_msg1, NULL); 
+    pthread_mutex_init(&line->mutex_last_msg2, NULL); 
+    pthread_mutex_init(&line->mutex_data, NULL); 
     memset(line, '\0', sizeof(*line));
     int socket_udp;
     int socket_multidiff;
@@ -179,6 +182,9 @@ int main(int argc, char *argv[]){
         free_board(board);
         curs_set(1); // Set the cursor to visible again
         endwin();
+        pthread_mutex_destroy(&line->mutex_last_msg1); 
+        pthread_mutex_destroy(&line->mutex_last_msg2); 
+        pthread_mutex_destroy(&line->mutex_data);
         free(line); free(board);
         close(ter);
         close(socket_tcp);
@@ -382,10 +388,14 @@ int send_chat_message(const ThreadArgs *args){
     ssize_t total = 0; 
     msg.len = strlen(thread->line->data);
     memcpy(msg.data,thread->line->data,msg.len);
-    
+
+    debug_printf("send_chat_message: msg len %d",msg.len);
+    int len=msg.len;
+    debug_printf("send_chat_message: msg len int %d",len);
+    //msg.data[len] = '\0';
     debug_printf("send_chat_message: msg: %s",msg.data);
-    while(total < msg.len + 3){
-        if((r = send(thread->socket, &msg + total,(msg.len + 3 )- total, 0)) < 0){
+    while(total < len + 3){
+        if((r = send(thread->socket, &msg + total,(len + 3 )- total, 0)) < 0){
             perror("error while sending chat message");
             return -1;
         }
@@ -436,11 +446,12 @@ int receive_chat_message(ThreadArgs * arg){
         return -1;
     }
     total += r;
-    debug_printf("receive_chat_message: second while recv %d, %u",total, msg.len);
+    int len = msg.len;
+    debug_printf("receive_chat_message: second while recv %d, %u",total, len);
     total -= 3;
-    while(total < msg.len){
-        debug_printf("dans while recv msg, total %d",total);
-        if((r = recv(thread->socket, &msg + 3 + total, msg.len - total, 0)) < 0){
+    debug_printf("receive_chat_message_data: %s",msg.data);
+    while(total < len){
+        if((r = recv(thread->socket, &msg + 3 + total, len - total, 0)) < 0){
             perror("receive_chat_message recv msg ");
             game_running = 0;
             return -1;
@@ -451,14 +462,24 @@ int receive_chat_message(ThreadArgs * arg){
         }
         total += r;
     }
+    uint16_t sender_id = (msg.codereq_id_eq >> 1) & 0x3;
+    char message_with_id[TEXT_SIZE + 16]; // 增加了缓冲区大小
+    msg.data[len] = '\0';
+    snprintf(message_with_id, sizeof(message_with_id), "Player %u: %s", sender_id, msg.data);
     // Update the message buffers
+    //pthread_mutex_lock(&thread->line->mutex_last_msg1);
     strcpy(thread->line->last_msg2, thread->line->last_msg1);
-    strcpy(thread->line->last_msg1, msg.data);
+    //pthread_mutex_unlock(&thread->line->mutex_last_msg1);
+
+    //pthread_mutex_lock(&thread->line->mutex_last_msg2);
+    strcpy(thread->line->last_msg1, message_with_id);
+    //pthread_mutex_unlock(&thread->line->mutex_last_msg2);
     debug_printf("receive_chat_message: last_msg2 %s",thread->line->last_msg2);
     debug_printf("receive_chat_message: last_msg1 %s",thread->line->last_msg1);
+
     debug_printf("Chat msg Received totale :%d", total);
     debug_printf("CODEREQ: %u ID: %u", msg.codereq_id_eq >> 3, (msg.codereq_id_eq >> 3) & 0x3); // Extrait le CODEREQ id
-    debug_printf("EQ: %u LEN: %u DATA: %s", msg.codereq_id_eq & 0x1,msg.len, msg.data); // Extrait EQ
+    debug_printf("EQ: %u LEN: %u DATA: %s", msg.codereq_id_eq & 0x1,len, msg.data); // Extrait EQ
     // }
     // end_f :
     debug_printf("thread for chat message finished");

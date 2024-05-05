@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include <string.h>
 #include "debug.h"
+#include <pthread.h>
 
 
 #define ADDR_GAME "::1"
@@ -29,7 +30,12 @@ typedef struct Line {
     int cursor;
     char last_msg1[TEXT_SIZE];
     char last_msg2[TEXT_SIZE];
+    pthread_mutex_t mutex_last_msg1; // protecting last_msg1
+    pthread_mutex_t mutex_last_msg2; // protecting last_msg2
+    pthread_mutex_t mutex_data; // protecting 
+    pthread_mutex_t mutex_cursor; // protecting cursor
 } Line;
+
 
 typedef struct Pos{
     uint8_t x;
