@@ -464,7 +464,7 @@ int receive_chat_message(ThreadArgs * arg){
     }
     uint16_t sender_id = (msg.codereq_id_eq >> 1) & 0x3;
     char message_with_id[TEXT_SIZE + 16]; // 增加了缓冲区大小
-    msg.data[len] = '\0';
+    //msg.data[len] = '\0';
     snprintf(message_with_id, sizeof(message_with_id), "Player %u: %s", sender_id, msg.data);
     // Update the message buffers
     //pthread_mutex_lock(&thread->line->mutex_last_msg1);
@@ -478,7 +478,7 @@ int receive_chat_message(ThreadArgs * arg){
     debug_printf("receive_chat_message: last_msg1 %s",thread->line->last_msg1);
 
     debug_printf("Chat msg Received totale :%d", total);
-    debug_printf("CODEREQ: %u ID: %u", msg.codereq_id_eq >> 3, (msg.codereq_id_eq >> 3) & 0x3); // Extrait le CODEREQ id
+    debug_printf("CODEREQ: %u ID: %u", msg.codereq_id_eq >> 3, (msg.codereq_id_eq >> 1) & 0x3); // Extrait le CODEREQ id
     debug_printf("EQ: %u LEN: %u DATA: %s", msg.codereq_id_eq & 0x1,len, msg.data); // Extrait EQ
     // }
     // end_f :
