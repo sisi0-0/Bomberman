@@ -98,7 +98,7 @@ void *server_game(void *args){
   debug_printf("fin de send complete board");
 
   numc++;
-
+  
   while (1){
     if (nbrplys == 0){
       break;
@@ -118,6 +118,8 @@ void *server_game(void *args){
             }
             debug_printf("send completboard");
             //print_grille(&g->board);
+
+           
             numc++;
           }else if (fds[i].fd == timerfb){
             uint64_t expirations;
@@ -276,6 +278,30 @@ int main_serveur(int freq){
   Game *games[1024];
   int leng = 0;
 
+   /*set a timer for freqboard*/
+
+  struct itimerspec timer2_val;
+  timer2_val.it_interval.tv_sec=1;
+  timer2_val.it_value.tv_sec=1;
+  timer2_val.it_interval.tv_nsec=0;
+  timer2_val.it_value.tv_nsec=0;
+ 
+
+  int timerRD = timerfd_create(CLOCK_MONOTONIC, 0);
+ 
+  if (timerRD == -1){
+    perror("probleme de create fd timer\n");
+    return 1;
+  }
+  
+
+  timerfd_settime(timerRD, 0, &timer2_val, NULL); 
+
+
+  fds[1].fd=timerRD;
+  fds[1].events=POLLIN;
+  nfds+=1;
+
   while(1){
 
     int r = poll(fds, nfds, -1);
@@ -311,8 +337,34 @@ int main_serveur(int freq){
           fds[nfds].events = POLLIN;
           nfds += 1;
         
-        }
-        else if (fds[i].fd != -1 ){
+        }else if(fds[i].fd==timerRD){
+          //printf("countdown RD\n");
+          uint64_t expirations;
+          read(timerRD, &expirations, sizeof(expirations));
+          for(int j=0;j<leng;j++){
+            for(int z=0;z<games[j]->lenplys;z++){
+              // on attend une minute le message de pret du joueur 
+              // si on arrive à timeout on l'enleve du game
+              if(games[j]->plys[z] && games[j]->plys[z]->Ready) continue;
+              if( games[j]->plys[z]) printf("%d\n",games[j]->plys[z]->readCD);
+              if(games[j]->plys[z] && games[j]->plys[z]->Ready==0 && games[j]->plys[z]->readCD>=30){
+                
+                for(size_t x=0;x<nfds;x++){
+                  if(fds[i].fd==games[j]->plys[z]->sockcom){
+                    fds[i].fd=-1;
+                  }
+                }
+                free_player(games[j]->plys[z]);
+                printf("player enlever\n");
+                games[j]->plys[z]=NULL;
+
+                games[j]->lenplys-=1;
+              }else{
+                games[j]->plys[z]->readCD+=1;
+              }
+            }
+          }
+        }else if (fds[i].fd != -1 ){
           uint8_t message[2];
           int len;
           debug_printf("attens un envoi clients ");
@@ -347,8 +399,10 @@ int main_serveur(int freq){
                 free_player(games[pos1]->plys[pos2]);
                 memmove(games[pos1]->plys+pos2,games[pos1]->plys+pos2+2,games[pos1]->lenplys-(pos2+1));
                 games[pos1]->lenplys-=1;
+               
               }else{
                 games[pos1]->nbrready+=1;
+                games[pos1]->plys[pos2]->Ready=1;
                 if(games[pos1]->nbrready==nbrply){
                   pthread_t game;
                   if(pthread_create(&game,NULL,server_game,games[pos1])!=0){

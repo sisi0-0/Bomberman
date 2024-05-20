@@ -16,6 +16,8 @@ Player * createplayer(int sock,int mode){
   p->moveaction.action=-1;
   p->idEq=0;
   p->stat=ALIVE;
+  p->readCD=0;
+  
 
   return p;
 
